@@ -2,8 +2,20 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>テトリス</title>
+
+  <!-- スマホで独立したWebアプリ（PWA）として認識させる設定 -->
+  <meta name="application-name" content="テトリス" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="テトリス" />
+  <meta name="theme-color" content="#fff8ef" />
+  <link rel="manifest" id="appManifest" />
+  <link rel="apple-touch-icon" id="appleTouchIcon" />
+  <link rel="icon" id="appFavicon" type="image/png" />
+
   <style>
     * {
       box-sizing: border-box;
@@ -18,6 +30,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
       background: linear-gradient(180deg, #fff8ef 0%, #f5eadc 100%);
       color: #3a2e25;
       font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", sans-serif;
@@ -33,7 +46,7 @@
       height: 100dvh;
       max-width: 540px;
       margin: 0 auto;
-      padding: 8px 10px 10px;
+      padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
       gap: 6px;
     }
 
@@ -148,6 +161,7 @@
       line-height: 1.5;
       color: #f3e8da;
       margin-bottom: 14px;
+      white-space: pre-line;
     }
 
     .overlay-btn {
@@ -410,6 +424,114 @@
   </div>
 
   <script>
+    /**
+     * スマホの「ホーム画面に追加」でネイティブアプリとして認識させるための
+     * テトリス専用アプリアイコン・Web App Manifest・Service Worker の動的セットアップ
+     */
+    (function setupPWA() {
+      try {
+        // Canvasで高解像度アプリアイコン（512x512）を動的生成
+        const iconCanvas = document.createElement("canvas");
+        iconCanvas.width = 512;
+        iconCanvas.height = 512;
+        const ictx = iconCanvas.getContext("2d");
+
+        // 温かみのあるアプリ背景グラデーション
+        const grad = ictx.createLinearGradient(0, 0, 512, 512);
+        grad.addColorStop(0, "#fff8ef");
+        grad.addColorStop(1, "#ecd8be");
+        ictx.fillStyle = grad;
+        ictx.fillRect(0, 0, 512, 512);
+
+        // 内側の木目調ダークフレーム
+        ictx.fillStyle = "#2b231d";
+        ictx.beginPath();
+        if (ictx.roundRect) {
+          ictx.roundRect(56, 56, 400, 400, 72);
+        } else {
+          ictx.rect(56, 56, 400, 400);
+        }
+        ictx.fill();
+
+        // アイコン内のテトリミノブロック描画ヘルパー
+        const drawIconBlock = (bx, by, size, fill, stroke) => {
+          ictx.fillStyle = fill;
+          ictx.fillRect(bx + 3, by + 3, size - 6, size - 6);
+          ictx.fillStyle = "rgba(255, 255, 255, 0.32)";
+          ictx.fillRect(bx + 6, by + 6, size - 12, 12);
+          ictx.strokeStyle = stroke;
+          ictx.lineWidth = 4;
+          ictx.strokeRect(bx + 4, by + 4, size - 8, size - 8);
+        };
+
+        const s = 74;
+        const ox = 108;
+        const oy = 114;
+
+        // 上部のTミノ（パープル）
+        drawIconBlock(ox + s * 1, oy + s * 0, s, "#b197fc", "#7950f2");
+        drawIconBlock(ox + s * 0, oy + s * 1, s, "#b197fc", "#7950f2");
+        drawIconBlock(ox + s * 1, oy + s * 1, s, "#b197fc", "#7950f2");
+        drawIconBlock(ox + s * 2, oy + s * 1, s, "#b197fc", "#7950f2");
+
+        // 下段のLミノ（オレンジ）＆Oミノ（イエロー）
+        drawIconBlock(ox + s * 0, oy + s * 2, s, "#ff922b", "#d96b00");
+        drawIconBlock(ox + s * 0, oy + s * 3, s, "#ff922b", "#d96b00");
+        drawIconBlock(ox + s * 1, oy + s * 3, s, "#ff922b", "#d96b00");
+        drawIconBlock(ox + s * 2, oy + s * 2, s, "#ffd43b", "#d9a300");
+        drawIconBlock(ox + s * 3, oy + s * 2, s, "#ffd43b", "#d9a300");
+        drawIconBlock(ox + s * 2, oy + s * 3, s, "#ffd43b", "#d9a300");
+        drawIconBlock(ox + s * 3, oy + s * 3, s, "#ffd43b", "#d9a300");
+
+        const iconDataUrl = iconCanvas.toDataURL("image/png");
+        const appleIcon = document.getElementById("appleTouchIcon");
+        const favicon = document.getElementById("appFavicon");
+        if (appleIcon) appleIcon.href = iconDataUrl;
+        if (favicon) favicon.href = iconDataUrl;
+
+        // Web App Manifest の動的登録（Android / Chrome 等でアプリインストール認識）
+        const manifest = {
+          name: "テトリス",
+          short_name: "テトリス",
+          description: "やさしいデザインのテトリスゲーム",
+          start_url: window.location.href,
+          display: "standalone",
+          orientation: "portrait",
+          background_color: "#fff8ef",
+          theme_color: "#fff8ef",
+          icons: [
+            {
+              src: iconDataUrl,
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "any maskable"
+            }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById("appManifest");
+        if (manifestLink) manifestLink.href = manifestUrl;
+
+        // Service Worker の登録（HTTPS環境でのPWAインストール要件充足用）
+        if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+          const swCode = `
+            self.addEventListener("install", (e) => self.skipWaiting());
+            self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener("fetch", (e) => {
+              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: "application/javascript" });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (e) {
+        // サンドボックス環境等での制限時は通常Webページとして動作継続
+      }
+    })();
+
     (function () {
       const COLS = 10;
       const ROWS = 20;
