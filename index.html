@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>テトリス</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #fff8ef 0%, #f5eadc 100%);
+      color: #3a2e25;
+      font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", sans-serif;
+      touch-action: manipulation;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      height: 100dvh;
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 8px 10px 10px;
+      gap: 6px;
+    }
+
+    /* ヘッダー */
+    .header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 2px solid #e3d2bc;
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: 0 2px 6px rgba(92, 67, 42, 0.08);
+      flex-shrink: 0;
+    }
+
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(15px, 4vw, 18px);
+      font-weight: 800;
+      color: #4a3525;
+      white-space: nowrap;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      border: 2px solid #d8c2a6;
+      background: #fdf7ef;
+      color: #3a2e25;
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+      background: #efe2d0;
+    }
+
+    /* メイン盤面＋サイド情報 */
+    .main-area {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .board-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #2b231d;
+      border: 4px solid #c8b090;
+      border-radius: 14px;
+      padding: 4px;
+      box-shadow: 0 6px 16px rgba(58, 46, 37, 0.18);
+      touch-action: none;
+      height: 100%;
+      aspect-ratio: 1 / 2;
+      max-width: 68%;
+    }
+
+    canvas#board {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 8px;
+      background: #1d1713;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 4px;
+      background: rgba(34, 26, 20, 0.86);
+      border-radius: 8px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      text-align: center;
+      color: #fff;
+      z-index: 5;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .overlay-title {
+      font-size: clamp(20px, 5.5vw, 26px);
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #ffe29a;
+    }
+
+    .overlay-sub {
+      font-size: clamp(13px, 3.6vw, 15px);
+      line-height: 1.5;
+      color: #f3e8da;
+      margin-bottom: 14px;
+    }
+
+    .overlay-btn {
+      background: #ff9f43;
+      color: #26190d;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 22px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #c97222;
+    }
+
+    .overlay-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #c97222;
+    }
+
+    /* 右側パネル */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      width: 31%;
+      min-width: 104px;
+      height: 100%;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 2px solid #e3d2bc;
+      border-radius: 12px;
+      padding: 6px 8px;
+      box-shadow: 0 2px 6px rgba(92, 67, 42, 0.07);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card.hold-card {
+      cursor: pointer;
+    }
+
+    .card.hold-card.disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .card-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #7c6248;
+      margin-bottom: 2px;
+      letter-spacing: 0.03em;
+    }
+
+    .card-value {
+      font-size: clamp(16px, 4.4vw, 21px);
+      font-weight: 800;
+      color: #3a2e25;
+      line-height: 1.2;
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    .card-value.level-up {
+      color: #e66a00;
+      transform: scale(1.18);
+    }
+
+    .card-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: #8c735b;
+      margin-top: 1px;
+    }
+
+    canvas.mini-canvas {
+      width: 72px;
+      height: 54px;
+      display: block;
+    }
+
+    /* 操作ボタン */
+    .controls {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .controls-row {
+      display: grid;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .row-main {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .row-sub {
+      grid-template-columns: 1fr 1.5fr 1fr;
+    }
+
+    .ctrl-btn {
+      border: 2px solid #d4be9f;
+      border-bottom: 4px solid #b99e7c;
+      background: #ffffff;
+      color: #34271d;
+      border-radius: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      touch-action: manipulation;
+    }
+
+    .row-main .ctrl-btn {
+      height: 58px;
+      font-size: clamp(14px, 3.8vw, 17px);
+    }
+
+    .row-sub .ctrl-btn {
+      height: 50px;
+      font-size: clamp(13px, 3.5vw, 15px);
+    }
+
+    .ctrl-btn .arrow {
+      font-size: 20px;
+      line-height: 1.05;
+    }
+
+    .ctrl-btn .label {
+      font-size: 12px;
+      line-height: 1.1;
+    }
+
+    .ctrl-btn:active,
+    .ctrl-btn.pressed {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+      background: #f5ead
